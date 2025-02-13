@@ -1,0 +1,10 @@
+node_modules
+/uploads
+/migrations
+/docs
+/new
+access.log
+/certs
+
+# Sentry Config File
+.sentryclirc

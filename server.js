@@ -10,7 +10,7 @@ const prayerRouter = require("./routes/prayer");
 const specialRouter = require("./routes/favorite");
 const notificationRoutes = require('./routes/notificationRoutes');
 const UserRouter = require("./routes/userRoutes");
-
+ 
 const AyahCache = require("./Models/AyahCache");
 const ReadingHistory = require('./Models/ReadingHistory')
 const UserPreferences = require('./Models/UserPreferences');

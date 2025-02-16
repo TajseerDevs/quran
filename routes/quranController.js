@@ -1,5 +1,5 @@
 const express = require('express');
-const { QuranPageDetails, QuranAudio, QuranAjzaa,getSurahAudioFull, QuranAhzab, QuranAyahDetails, QuranSurah } = require('../controllers/quranController');
+const { QuranPageDetails, QuranAudio, QuranAjzaa,getSurahAudioFull, QuranAhzab, QuranAyahDetails, QuranSurah, getAudioSurah } = require('../controllers/quranController');
 
 const quranRouter = express.Router();
 
@@ -24,5 +24,7 @@ quranRouter.get('/getSurahAudio/:surahId', getSurahAudioFull)
 
 // was added on postman
 quranRouter.get('/getSurah/:surahNumber', QuranSurah )
+
+quranRouter.get("/surah/:reciter/:surahNumber", getAudioSurah)
 
 module.exports = quranRouter;

@@ -10,6 +10,6 @@ prayerRouter.get("/next-14-days",prayerTimeLocation);
 prayerRouter.get("/:city", paryerTimeCity);
 
 // was added on postman
-prayerRouter.get("/location", prayerTimeForTwoNextWeek)
+prayerRouter.get("/location", prayerTimeForTwoNextWeek);
 
 module.exports = prayerRouter;

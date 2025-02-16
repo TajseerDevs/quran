@@ -255,6 +255,37 @@ const QuranSurah = async (req, res) => {
     }
 };
 
+const getAudioSurah = async (req, res) => {
+    const { reciter, surahNumber } = req.params;
+
+    try {
+        // Fetch the audio data for the specified reciter and Surah
+        const audioResponse = await axios.get(`https://api.quran.com/api/v4/chapter_recitations/${reciter}/${surahNumber}`);
+
+        // Check if the response contains the audio file data
+        if (!audioResponse.data || !audioResponse.data.audio_file) {
+            return res.status(404).json({ error: "Audio file not found" });
+        }
+
+        // Extract the audio file information
+        const audioFile = audioResponse.data.audio_file;
+
+        // Respond with the audio file details
+        res.json({
+            surahNumber,
+            reciter,
+            audioFile
+        });
+
+    } catch (error) {
+        console.error("Error fetching Surah audio:", error);
+        res.status(500).json({
+            error: "Failed to fetch Surah audio",
+            details: error.message || "Unknown error"
+        });
+    }
+};
+
 module.exports = {
     QuranPageDetails,
     QuranAudio,
@@ -262,5 +293,6 @@ module.exports = {
     QuranAhzab,
     QuranAyahDetails,
     getSurahAudioFull,
-    QuranSurah
+    QuranSurah,
+    getAudioSurah
 }

@@ -1,4 +1,7 @@
 const express = require("express");
+const path = require('path');
+const fs = require('fs');
+const morgan = require('morgan');
 const axios = require("axios");
 const cors = require("cors");
 const sequelize = require('./config/database');
@@ -10,7 +13,7 @@ const prayerRouter = require("./routes/prayer");
 const specialRouter = require("./routes/favorite");
 const notificationRoutes = require('./routes/notificationRoutes');
 const UserRouter = require("./routes/userRoutes");
- 
+
 const AyahCache = require("./Models/AyahCache");
 const ReadingHistory = require('./Models/ReadingHistory')
 const UserPreferences = require('./Models/UserPreferences');
@@ -18,7 +21,7 @@ const UserPreferences = require('./Models/UserPreferences');
 const app = express();
 
 app.use(bodyParser.json());
- 
+
 app.use(cors({
     origin: process.env.ALLOWED_ORIGINS || '*', // Allow all origins if not specified
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
@@ -49,6 +52,10 @@ sequelize.sync({ force: true }).then(() => {
 app.use(express.json({ limit: process.env.incoming_parses_limit || '10kb' }));
 app.use(express.urlencoded({ extended: true }));
 
+// Log HTTP requests to the access.log file
+const accessLogStream = fs.createWriteStream(path.join(__dirname, 'access.log'), { flags: 'a' });
+app.use(morgan(process.env.Morgan_Application_Performance_Format || 'combined', { stream: accessLogStream }));
+
 // Route List API 
 app.use('/quran', quranRouter);
 app.use('/prayer-times', prayerRouter);
@@ -58,6 +65,7 @@ app.use('/api/notifications', notificationRoutes);
 
 require('./services/cron')
 // Basic route to test the server
+
 app.get('/', (req, res) => {
     res.send('Prayer Time Notification Service is running!');
 });

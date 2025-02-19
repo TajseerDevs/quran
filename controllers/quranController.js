@@ -1,4 +1,6 @@
 const axios = require("axios");
+const Limiter = require('async-limiter');
+const limit = new Limiter({ concurrency: 10 });
 
 // Quran.com Base URL for Audio Files
 const AUDIO_BASE_URL = "https://verses.quran.com/";
@@ -112,6 +114,7 @@ const reciters = [
     { id: 8, name: "Al-Minshawi-Mujawwad" },
     { id: 9, name: "Al-Minshawi-Murattal" },
     { id: 10, name: "Shuraym" },
+    // Holed here for real data fetching
     { id: 11, name: "Mohammad_al_Tablaway" },
     { id: 12, name: "Husary_Muallim" }
 ];
@@ -151,12 +154,12 @@ const QuranAudio = async (req, res) => {
 };
 
 
-// Function to fetch audio for each verse (using MP3 format)
+/* // Function to fetch audio for each verse (using MP3 format)
 const getAudioForVerse = (surahId, verseId) => {
     try {
-        // Format the audio URL for Sudais recitation
-        const audioUrl = `https://verses.quran.com/Sudais/mp3/${String(surahId).padStart(3, '0')}${String(verseId).padStart(3, '0')}.mp3`;
-
+        // https://api.quran.com/api/v4/recitations/1/by_ayah/001007
+        const audioUrl = `https://api.quran.com/api/v4/recitations/1/by_ayah/${String(surahId).padStart(3, '0')}${String(verseId).padStart(3, '0')}`;
+        
         return audioUrl;  // Return the formatted MP3 URL
     } catch (error) {
         console.error(`Error generating audio URL for Surah ${surahId}, Verse ${verseId}:`, error.message);
@@ -200,6 +203,276 @@ const getSurahAudioFull = async (req, res) => {
         res.status(500).json({ error: "Failed to fetch surah audio", details: error.message });
     }
 };
+ */
+
+// use promise.all // 
+
+/* // Function to fetch the correct MP3 URL for a given Surah and Ayah
+const getAudioForVerse = async (recitationId, surahId, verseId) => {
+    try {
+        const ayahId = `${surahId}:${verseId}`; // Format as "1:1"
+        const apiUrl = `https://api.quran.com/api/v4/recitations/${recitationId}/by_ayah/${ayahId}`;
+
+        // Fetch data from API
+        const response = await axios.get(apiUrl);
+
+        // Check if response contains valid data
+        if (response.data.audio_files && response.data.audio_files.length > 0) {
+            return AUDIO_BASE_URL + response.data.audio_files[0].url; // Return MP3 URL
+        }
+
+        return null; // No audio found
+    } catch (error) {
+        console.error(`Error fetching audio for Surah ${surahId}, Verse ${verseId}:`, error.message);
+        return null;
+    }
+};
+
+// Function to get audio URLs for an entire Surah
+const getSurahAudio = async (recitationId, surahId, totalVerses) => {
+    const audioUrls = [];
+
+    for (let verse = 1; verse <= totalVerses; verse++) {
+        const audioUrl = await getAudioForVerse(recitationId, surahId, verse);
+        if (audioUrl) {
+            audioUrls.push(audioUrl);
+        }
+    }
+
+    return audioUrls;
+};
+
+// API Endpoint to get full Surah audio
+const getSurahAudioFull = async (req, res) => {
+    const surahId = parseInt(req.params.surahId);
+    const recitationId = parseInt(req.params.recitationId) || 1; // Default to recitation 1 (Al-Sudais)
+
+    if (isNaN(surahId) || isNaN(recitationId)) {
+        return res.status(400).json({ error: "Invalid Surah ID or Recitation ID" });
+    }
+
+    try {
+        const totalVerses = await getTotalVerses(surahId); // Function to get total verses dynamically
+        const audioUrls = await getSurahAudio(recitationId, surahId, totalVerses);
+
+        if (audioUrls.length === 0) {
+            return res.status(404).json({ message: "Audio not found for this Surah" });
+        }
+
+        res.json({ surahId, recitationId, audioUrls });
+    } catch (error) {
+        console.error("Error fetching Surah audio:", error);
+        res.status(500).json({ error: "Failed to fetch Surah audio", details: error.message });
+    }
+};
+
+// Function to get the total number of verses in a Surah dynamically
+const getTotalVerses = async (surahId) => {
+    try {
+        const response = await axios.get(`https://api.quran.com/api/v4/chapters/${surahId}`);
+        return response.data.chapter.verses_count;
+    } catch (error) {
+        console.error(`Error fetching total verses for Surah ${surahId}:`, error.message);
+        return 7; // Default fallback (Al-Fatiha)
+    }
+}; */
+
+/* 
+Old (Sequential)	~28 seconds
+New (Parallel)	~2-5 seconds 
+*/
+
+// Function to fetch the correct MP3 URL for multiple verses in parallel
+const getAudioForSurah = async (recitationId, surahId, totalVerses) => {
+    try {
+        const requests = Array.from({ length: totalVerses }, (_, index) => {
+            const ayahId = `${surahId}:${index + 1}`;
+            const apiUrl = `https://api.quran.com/api/v4/recitations/${recitationId}/by_ayah/${ayahId}`;
+            return axios.get(apiUrl).then(response => {
+                if (response.data.audio_files && response.data.audio_files.length > 0) {
+                    return AUDIO_BASE_URL + response.data.audio_files[0].url;
+                }
+                return null;
+            }).catch(() => null);
+        });
+
+        // Fetch all URLs in parallel
+        const audioUrls = await Promise.all(requests);
+        return audioUrls.filter(url => url !== null); // Remove null values
+    } catch (error) {
+        console.error(`Error fetching Surah ${surahId} audio:`, error.message);
+        return [];
+    }
+};
+
+// API Endpoint to get full Surah audio
+const getSurahAudioFull = async (req, res) => {
+    const surahId = parseInt(req.params.surahId);
+    const recitationId = parseInt(req.params.recitationId) || 1; // Default to recitation 1 (Al-Sudais)
+
+    if (isNaN(surahId) || isNaN(recitationId)) {
+        return res.status(400).json({ error: "Invalid Surah ID or Recitation ID" });
+    }
+
+    try {
+        const totalVerses = await getTotalVerses(surahId);
+        const audioUrls = await getAudioForSurah(recitationId, surahId, totalVerses);
+
+        if (audioUrls.length === 0) {
+            return res.status(404).json({ message: "Audio not found for this Surah" });
+        }
+
+        res.json({ surahId, recitationId, audioUrls });
+    } catch (error) {
+        console.error("Error fetching Surah audio:", error);
+        res.status(500).json({ error: "Failed to fetch Surah audio", details: error.message });
+    }
+};
+
+// Function to get the total number of verses in a Surah dynamically (cached for speed)
+const getTotalVerses = async (surahId) => {
+    try {
+        const response = await axios.get(`https://api.quran.com/api/v4/chapters/${surahId}`);
+        return response.data.chapter.verses_count;
+    } catch (error) {
+        console.error(`Error fetching total verses for Surah ${surahId}:`, error.message);
+        return 7; // Default fallback (Al-Fatiha)
+    }
+};
+
+// if we need to create new function that we get fromsurah, toSurah, fromAyah, toAyah, reciterid and based on these will return all ayah audio between them
+// Loop from first surah until the end surah and fetching all eyat for each one
+
+// Function to fetch audio for a range of verses between fromSurah, toSurah, fromAyah, toAyah
+/* const getAudioForRange = async (recitationId, fromSurah, toSurah, fromAyah, toAyah) => {
+    const audioUrls = [];
+    const limiter = new Limiter({ concurrency: 10 }); // Limit concurrent requests to 10
+
+    try {
+        // Loop over Surahs and Ayahs within the provided range
+        for (let surah = fromSurah; surah <= toSurah; surah++) {
+            const totalVerses = await getTotalVerses(surah); // Get total verses for each Surah
+
+            // Loop over verses for the current Surah
+            const startVerse = (surah === fromSurah) ? fromAyah : 1;
+            const endVerse = (surah === toSurah) ? toAyah : totalVerses;
+
+            const requests = []; // Store promises for batch processing
+
+            for (let verse = startVerse; verse <= endVerse; verse++) {
+                const ayahId = `${surah}:${verse}`;
+                const apiUrl = `https://api.quran.com/api/v4/recitations/${recitationId}/by_ayah/${ayahId}`;
+
+                // Push each request into the limiter queue
+                requests.push(
+                    new Promise((resolve) => {
+                        limiter.push(async (done) => {
+                            try {
+                                const response = await axios.get(apiUrl);
+                                if (response.data.audio_files && response.data.audio_files.length > 0) {
+                                    audioUrls.push(AUDIO_BASE_URL + response.data.audio_files[0].url);
+                                }
+                            } catch (error) {
+                                console.error(`Error fetching audio for ${ayahId}:`, error.message);
+                            }
+                            done(); // Mark task as done
+                            resolve(); // Resolve the promise
+                        });
+                    })
+                );
+            }
+
+            // Wait for all the requests to finish for the current Surah
+            await Promise.all(requests);
+        }
+
+        return audioUrls; // Return all audio URLs
+    } catch (error) {
+        console.error("Error fetching audio for range:", error.message);
+        return [];
+    }
+}; */
+
+// Cache to store total verses for each Surah
+let totalVersesCache = [];
+
+/**
+ * Fetch total verses for all Surahs (once & cache)
+ */
+const fetchTotalVerses = async () => {
+    try {
+        const response = await axios.get("https://api.quran.com/api/v4/chapters");
+        totalVersesCache = response.data.chapters.map(chapter => chapter.verses_count);
+    } catch (error) {
+        console.error("Error fetching total verses:", error.message);
+        totalVersesCache = new Array(114).fill(7); // Fallback default (7 verses per Surah)
+    }
+};
+
+/**
+ * Fetch audio for a range of Surahs and Ayahs
+ */
+const getAudioForRange = async (recitationId, fromSurah, toSurah, fromAyah, toAyah) => {
+    if (totalVersesCache.length === 0) await fetchTotalVerses(); // Ensure cache is populated
+
+    const audioUrls = [];
+    const requests = [];
+
+    for (let surah = fromSurah; surah <= toSurah; surah++) {
+        const totalVerses = totalVersesCache[surah - 1] || 7; // Use cached verse count
+
+        const startVerse = surah === fromSurah ? fromAyah : 1;
+        const endVerse = surah === toSurah ? toAyah : totalVerses;
+
+        for (let verse = startVerse; verse <= endVerse; verse++) {
+            const ayahId = `${surah}:${verse}`;
+            const apiUrl = `https://api.quran.com/api/v4/recitations/${recitationId}/by_ayah/${ayahId}`;
+            
+            requests.push(
+                axios.get(apiUrl)
+                    .then(response => {
+                        if (response.data.audio_files?.length > 0) {
+                            audioUrls.push(AUDIO_BASE_URL + response.data.audio_files[0].url);
+                        }
+                    })
+                    .catch(() => null) // Ignore errors
+            );
+        }
+    }
+
+    await Promise.allSettled(requests);
+    return audioUrls;
+};
+
+// API Endpoint to fetch audio for the range
+const getRangeAudioFull = async (req, res) => {
+    const { fromSurah, toSurah, fromAyah, toAyah, recitationId } = req.params;
+
+    const parsedFromSurah = parseInt(fromSurah);
+    const parsedToSurah = parseInt(toSurah);
+    const parsedFromAyah = parseInt(fromAyah);
+    const parsedToAyah = parseInt(toAyah);
+    const parsedRecitationId = parseInt(recitationId) || 1; // Default recitation ID: 1 (Al-Sudais)
+
+    if (isNaN(parsedFromSurah) || isNaN(parsedToSurah) || isNaN(parsedFromAyah) || isNaN(parsedToAyah) || isNaN(parsedRecitationId)) {
+        return res.status(400).json({ error: "Invalid parameters" });
+    }
+
+    try {
+        // Get the audio URLs for the specified range
+        const audioUrls = await getAudioForRange(parsedRecitationId, parsedFromSurah, parsedToSurah, parsedFromAyah, parsedToAyah);
+
+        if (audioUrls.length === 0) {
+            return res.status(404).json({ message: "No audio found for the specified range" });
+        }
+
+        res.json({ audioUrls });
+    } catch (error) {
+        console.error("Error fetching range audio:", error);
+        res.status(500).json({ error: "Failed to fetch audio for the range", details: error.message });
+    }
+};
+
 
 // ✅ Get Ayah Details (By Ayah Number)
 const QuranAyahDetails = async (req, res) => {
@@ -257,6 +530,7 @@ const QuranSurah = async (req, res) => {
 
 const getAudioSurah = async (req, res) => {
     const { reciter, surahNumber } = req.params;
+    let array = []
 
     try {
         // Fetch the audio data for the specified reciter and Surah
@@ -271,10 +545,12 @@ const getAudioSurah = async (req, res) => {
         const audioFile = audioResponse.data.audio_file;
 
         // Respond with the audio file details
+        // res.json({ surahId, recitationId, audioUrls });
+        array.push(audioFile.audio_url)
         res.json({
-            surahNumber,
-            reciter,
-            audioFile
+            surahId :parseInt(surahNumber),
+            recitationId :parseInt(reciter),
+            audioUrls :array
         });
 
     } catch (error) {
@@ -294,5 +570,6 @@ module.exports = {
     QuranAyahDetails,
     getSurahAudioFull,
     QuranSurah,
-    getAudioSurah
+    getAudioSurah,
+    getRangeAudioFull
 }

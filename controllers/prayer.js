@@ -1,7 +1,8 @@
 const moment = require("moment");
 const axios = require("axios");
 
-/* const prayerTimeLocation =  async (req, res) => {
+/* 
+const prayerTimeLocation =  async (req, res) => {
     const { latitude, longitude } = req.query;
 
     if (!latitude || !longitude) {
@@ -38,6 +39,7 @@ const axios = require("axios");
 };
  */
 
+/* 
 const prayerTimeLocation = async (req, res) => {
     const { latitude, longitude } = req.query;
 
@@ -70,11 +72,78 @@ const prayerTimeLocation = async (req, res) => {
     } catch (error) {
         res.status(500).json({ error: "Failed to fetch prayer times" });
     }
+}; */
+
+
+// create redis caching with cron job every 24 hours! for avoiding error faild //
+
+
+// Express route handler to fetch prayer times
+const prayerTimeLocation = async (req, res) => {
+    try {
+        // Extract query parameters from request
+        const { latitude, longitude, method = 8, timezone } = req.query;
+
+        // Validate inputs
+        if (!latitude || isNaN(latitude) || latitude < -90 || latitude > 90) {
+            return res.status(400).json({ error: 'Invalid latitude' });
+        }
+        if (!longitude || isNaN(longitude) || longitude < -180 || longitude > 180) {
+            return res.status(400).json({ error: 'Invalid longitude' });
+        }
+        if (isNaN(method) || method < 0) {
+            return res.status(400).json({ error: 'Invalid calculation method' });
+        }
+
+        // Fetch prayer times for the next 14 days
+        const prayerTimes = [];
+        const today = moment().tz(timezone || 'UTC'); // Default to UTC if no timezone provided
+
+        for (let i = 0; i < 14; i++) {
+            const date = today.clone().add(i, 'days').format('YYYY-MM-DD');
+            const timings = await getPrayerTimesForDate(latitude, longitude, method, date);
+
+            prayerTimes.push({
+                date: date,
+                timings: timings,
+            });
+        }
+
+        // Send response with prayer times
+        res.json({
+            location: {
+                latitude: parseFloat(latitude),
+                longitude: parseFloat(longitude),
+                //timezone: timezone || 'UTC',
+            },
+            prayerTimes: prayerTimes,
+        });
+    } catch (error) {
+        console.error('Error fetching prayer times:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
 };
 
+// Function to fetch prayer times for a specific date using Aladhan API
+const getPrayerTimesForDate = async (latitude, longitude, method, date) => {
+    try {
+        const response = await axios.get(`https://api.aladhan.com/v1/timings/${date}`, {
+            params: {
+                latitude: latitude,
+                longitude: longitude,
+                method: method,
+            },
+        });
+
+        return response.data.data.timings;
+    } catch (error) {
+        console.error('Error fetching prayer times for date:', error);
+        throw error;
+    }
+}; 
 
 // Get prayer times by city (Saudi Arabia)
-const paryerTimeCity =  async (req, res) => {
+const paryerTimeCity = async (req, res) => {
     const { city } = req.params;
 
     try {
@@ -85,8 +154,6 @@ const paryerTimeCity =  async (req, res) => {
                 method: 4, // Umm al-Qura Calculation Method
             },
         });
-
-        //console.log(response.data);    
 
         res.json({
             city,
@@ -99,8 +166,6 @@ const paryerTimeCity =  async (req, res) => {
     }
 
 };
-
-
 
 // In-memory storage for prayer times and expiration timestamp
 let prayerTimesData = {
@@ -152,7 +217,6 @@ const prayerTimeForTwoNextWeek = async (req, res) => {
         res.status(500).json({ error: "Failed to fetch prayer times" });
     }
 };
-
 
 
 module.exports = {

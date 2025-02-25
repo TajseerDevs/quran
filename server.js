@@ -29,7 +29,7 @@ app.use(cors({
 }));
 
 // Sync Database
-/* 
+/*
 (async () => {
     try {
         await sequelize.authenticate();
@@ -47,6 +47,15 @@ sequelize.sync({ force: true }).then(() => {
     console.log("Database & tables created!");
 });
 */
+
+//Serve static files Audio from the 'data/audio--'
+app.use('/data/audio-ayat', express.static(path.join(__dirname, 'data/audio-ayat')));
+
+//Serve static files Audio from the 'data/audio--'
+app.use('/data/audio', express.static(path.join(__dirname, 'data/audio')));
+
+// Serve static files from the 'data/images/madinah' folder
+app.use("/data/images/madinah", express.static(path.join(__dirname, "data/images/madinah")));
 
 // Parse incoming JSON and URL-encoded data
 app.use(express.json({ limit: process.env.incoming_parses_limit || '10kb' }));

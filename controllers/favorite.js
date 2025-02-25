@@ -76,6 +76,9 @@ const AyahRandom = async (req, res) => {
     try {
         const ayahData = await getOrRefreshAyah();
         const ayahText = await getAyahText(ayahData.ayah_id);
+        
+        console.log(ayahData);
+        
         if (!ayahData) {
             res.status(500).json({ error: "No Ayah found and unable to fetch new one." });
         } else {

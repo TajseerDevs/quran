@@ -5,6 +5,7 @@ node_modules
 /new
 access.log
 /certs
+/data
 
 # Sentry Config File
 .sentryclirc

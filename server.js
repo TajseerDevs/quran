@@ -15,8 +15,9 @@ const notificationRoutes = require('./routes/notificationRoutes');
 const UserRouter = require("./routes/userRoutes");
 
 const AyahCache = require("./Models/AyahCache");
-const ReadingHistory = require('./Models/ReadingHistory')
+const ReadingHistory = require('./Models/ReadingHistory');
 const UserPreferences = require('./Models/UserPreferences');
+const AyahText = require('./Models/AyahText');
 
 const app = express();
 
@@ -48,10 +49,10 @@ sequelize.sync({ force: true }).then(() => {
 });
 */
 
-//Serve static files Audio from the 'data/audio--'
+// Serve static files Audio from the 'data/audio--'
 app.use('/data/audio-ayat', express.static(path.join(__dirname, 'data/audio-ayat')));
 
-//Serve static files Audio from the 'data/audio--'
+// Serve static files Audio from the 'data/audio--'
 app.use('/data/audio', express.static(path.join(__dirname, 'data/audio')));
 
 // Serve static files from the 'data/images/madinah' folder
@@ -72,9 +73,10 @@ app.use('/api', specialRouter);
 app.use('/user', UserRouter);
 app.use('/api/notifications', notificationRoutes);
 
+// running cronjob
 require('./services/cron')
-// Basic route to test the server
 
+// Basic route to test the server
 app.get('/', (req, res) => {
     res.send('Prayer Time Notification Service is running!');
 });
@@ -84,3 +86,5 @@ const PORT = process.env.PORT;
 app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
 });
+
+// HTTPS will be added soooon

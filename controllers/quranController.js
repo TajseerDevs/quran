@@ -3,6 +3,7 @@ const Limiter = require('async-limiter');
 const limit = new Limiter({ concurrency: 10 });
 const fs = require("fs");
 const path = require("path");
+const AyahText = require("../Models/AyahText");
 
 // Quran.com Base URL for Audio Files
 const AUDIO_BASE_URL = "https://verses.quran.com/";
@@ -95,15 +96,19 @@ const QuranPageDetails = async (req, res) => {
         // Get Quran verses for the specific page
         const textResponse = await axios.get(`https://api.quran.com/api/v4/verses/by_page/${page}?language=en`);
 
-        // Enhance each verse with Arabic and English text
+        // there are new tables was created called "quran_text" need to get the aya text from it based on index that will be get from this "verses": {
+        // "verses": [
+        //    {
+        //      "id": 6156,
+        // Enhance each verse with Arabic and English text 
         const versesWithText = await Promise.all(
             textResponse.data.verses.map(async (verse) => {
-                const ayahId = verse.verse_number;
-                const ayahText = await getAyahText(ayahId);
+                const ayahId = verse.id;
+                const ayahText = await AyahText.findOne({ where: { index: ayahId } })
+                //const userPreferences = await UserPreferences.findOne({ where: { userId } });
                 return {
                     ...verse,
-                    arabicText: ayahText.arabic,
-                    englishText: ayahText.english,
+                    arabicText: ayahText.text,
                 };
             })
         );
@@ -601,7 +606,7 @@ const getTotalVerses = async (surahId) => {
         console.error(`Error fetching total verses for Surah ${surahId}:`, error.message);
         return 7; // Default fallback (Al-Fatiha)
     }
-}; 
+};
 
 // if we need to create new function that we get fromsurah, toSurah, fromAyah, toAyah, reciterid and based on these will return all ayah audio between them
 // Loop from first surah until the end surah and fetching all eyat for each one

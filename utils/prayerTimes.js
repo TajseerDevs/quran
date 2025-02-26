@@ -9,3 +9,5 @@ const calculatePrayerTimes = (latitude, longitude, date) => {
 };
 
 module.exports = { calculatePrayerTimes };
+
+// not working from here to be notified looooool:!

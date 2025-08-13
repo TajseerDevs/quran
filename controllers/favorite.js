@@ -1,5 +1,4 @@
 const axios = require("axios");
-const AyahCache = require('../Models/AyahCache')
 
 // Helper function to get a random Ayah from the Quran API
 async function getRandomAyah() {
@@ -23,7 +22,7 @@ async function has24HoursPassed(lastTimestamp) {
     return (Date.now() - new Date(lastTimestamp).getTime()) >= 24 * 60 * 60 * 1000;
 }
 
-// Function to get or refresh the cached Ayah
+/* // Function to get or refresh the cached Ayah
 async function getOrRefreshAyah() {
     let lastAyah = await AyahCache.findOne({ order: [["timestamp", "DESC"]] });
 
@@ -48,7 +47,7 @@ async function getOrRefreshAyah() {
     }
     return lastAyah;
 }
-
+ */
 async function getAyahText(ayahId) {
     try {
         // Fetch Arabic text
@@ -76,9 +75,9 @@ const AyahRandom = async (req, res) => {
     try {
         const ayahData = await getOrRefreshAyah();
         const ayahText = await getAyahText(ayahData.ayah_id);
-        
+
         console.log(ayahData);
-        
+
         if (!ayahData) {
             res.status(500).json({ error: "No Ayah found and unable to fetch new one." });
         } else {
@@ -126,6 +125,8 @@ so should we create table postghres for this and api.
   "tafseer_name": "Keyzer", 11
  "tafseer_name": "Leemhuis", 12
 */
+
+//1 - 8 - 6 - 4 - 3 
 
 const tafasir = async (req, res) => {
     const { tafseerId, surah, ayah } = req.query;
